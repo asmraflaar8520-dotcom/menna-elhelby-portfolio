@@ -453,7 +453,6 @@
 
   const SECURE_CONTACTS = {
     wa: "f1VfXld0V0xfZVRS",
-    phoneDisp: "ZldeTlB9QUJRZV1UQ0NU",
     email: "IAAAAAAsDRwJPwQBHEpRCnBVWywMAkACIgw=",
     fb: "JREaHhJ3TlsfJBJNExMGV1JdWSZLDQEMYhIcCSEATERLFFNoB3MVFS1B"
   };
@@ -493,19 +492,9 @@
   };
 
   function initSecureContacts() {
-    // 1. حقن النصوص الظاهرة ديناميكياً في الـ DOM لمنع زواحف الإنترنت من قراءتها
-    const phoneDispEls = document.querySelectorAll("[data-contact-display='phone']");
-    const emailDispEls = document.querySelectorAll("[data-contact-display='email']");
-
-    phoneDispEls.forEach((el) => {
-      el.textContent = _sec(SECURE_CONTACTS.phoneDisp);
-    });
-
-    emailDispEls.forEach((el) => {
-      el.textContent = _sec(SECURE_CONTACTS.email);
-    });
-
-    // 2. معالجة نقرات أزرار وبطاقات التواصل
+    // النصوص الظاهرة في بطاقات التواصل ثابتة ولا تحمل قيم التواصل نفسها،
+    // والروابط الفعلية تُبنى فقط لحظة تفاعل الزائر مع البطاقة
+    // معالجة نقرات أزرار وبطاقات التواصل
     function getResolvedUrl(type, msgType) {
       if (type === "wa") {
         const phone = _sec(SECURE_CONTACTS.wa);
@@ -561,59 +550,23 @@
   }
 
   /* ========================================================
-     نظام حماية وتشفير صورة الأستاذة (Secure Canvas & Anti-Screenshot)
+     حماية عرض صورة الأستاذة
+     الصورة تُقدَّم من مخزن خاص عبر وسيط، ولا توجد نسخة منها في أكواد الموقع
      ======================================================== */
   function initSecurePortrait() {
-    const canvas = document.getElementById("portraitCanvas");
+    const img = document.getElementById("portraitImg");
     const frame = document.getElementById("securePortraitFrame");
     const shield = document.getElementById("portraitShield");
-    if (!canvas || !frame) return;
+    if (!img || !frame) return;
 
-    const ctx = canvas.getContext("2d", { willReadFrequently: false });
-
-    // 1. فك تشفير بيانات الصورة من الذاكرة (XOR + Base64 Decryption)
-    if (window.__SECURE_PAYLOAD) {
-      try {
-        const binaryStr = atob(window.__SECURE_PAYLOAD);
-        const len = binaryStr.length;
-        const bytes = new Uint8Array(len);
-        const key = "MennaKhaledElhelbyMath2026";
-        const keyLen = key.length;
-
-        for (let i = 0; i < len; i++) {
-          bytes[i] = binaryStr.charCodeAt(i) ^ key.charCodeAt(i % keyLen);
-        }
-
-        // مسح الـ payload المشفر فوراً من ذاكرة الـ window
-        window.__SECURE_PAYLOAD = null;
-
-        const blob = new Blob([bytes], { type: "image/jpeg" });
-        const blobUrl = URL.createObjectURL(blob);
-        const img = new Image();
-
-        img.onload = function () {
-          const cw = canvas.width;
-          const ch = canvas.height;
-          ctx.drawImage(img, 0, 0, cw, ch);
-
-          // إتلاف رابط الـ Blob المؤقت فوراً
-          URL.revokeObjectURL(blobUrl);
-        };
-
-        img.src = blobUrl;
-      } catch (err) {
-        console.warn("Security engine initialized with fallback.");
-      }
-    }
-
-    // 3. منع كليك يمين والسحب والإفلات والحفظ
+    // منع كليك يمين والسحب والإفلات والنسخ على إطار الصورة
     const preventAll = (e) => {
       e.preventDefault();
       e.stopPropagation();
       return false;
     };
 
-    [frame, canvas, shield].forEach((el) => {
+    [frame, img, shield].forEach((el) => {
       if (el) {
         el.addEventListener("contextmenu", preventAll);
         el.addEventListener("dragstart", preventAll);
@@ -622,8 +575,7 @@
       }
     });
 
-    // 4. الحماية الذكية من لقطات الشاشة (Anti-Screenshot Guard)
-    // عند فتح أداة القص أو مغادرة التركيز عن الصفحة (window blur)
+    // إخفاء مؤقت عند مغادرة التركيز عن الصفحة (رادع لقطات الشاشة)
     window.addEventListener("blur", () => {
       frame.classList.add("is-guarded");
     });
@@ -643,7 +595,7 @@
       }
     });
 
-    // حظر اختصارات حفظ الصفحة أو الطباعة أو أدوات المطور
+    // حظر اختصارات حفظ الصفحة أو الطباعة
     window.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "p" || e.key === "u")) {
         e.preventDefault();
